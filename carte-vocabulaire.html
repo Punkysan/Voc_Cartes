@@ -20,10 +20,13 @@
   button.secondaire { background: #6b7280; }
   button.secondaire:hover { background: #4b5563; }
   .hint { margin: 6px 0; font-size: 14px; color: #444; }
+  .erreur { margin: 6px 0; font-size: 14px; color: #b91c1c; }
 
   .grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
-  .prop { font-size: 34px; line-height: 1; padding: 10px 12px; background: #fff; color: #222; border: 2px solid #d4d9e2; border-radius: 12px; }
+  .prop { padding: 4px; background: #fff; border: 2px solid #d4d9e2; border-radius: 12px; line-height: 0; }
   .prop:hover { border-color: #2f6fed; background: #eaf1ff; }
+  .prop img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
+  .prop.emoji { font-size: 40px; line-height: 1; padding: 12px 14px; }
 
   #preview { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
   @media screen { #preview { zoom: .45; } }
@@ -32,8 +35,8 @@
   .page { width: 210mm; height: 297mm; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .card { flex: 1; display: flex; flex-direction: column; border-bottom: 2px dashed #9aa3af; position: relative; padding: 6mm 8mm; }
   .card:last-child { border-bottom: none; }
-  .card .img { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 44mm; line-height: 1; }
-  .card .img img { max-width: 70mm; max-height: 120mm; object-fit: contain; }
+  .card .img { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 44mm; line-height: 1; overflow: hidden; }
+  .card .img img { max-width: 100%; max-height: 125mm; object-fit: contain; }
   .mots { text-align: center; padding-top: 4mm; }
   .mots .cap { font-family: 'Archivo Black', Arial, sans-serif; text-transform: uppercase; font-size: 14mm; letter-spacing: 1mm; }
   .mots .script { font-family: 'Schoolbell', cursive; font-size: 12mm; margin-top: 2mm; }
@@ -56,37 +59,31 @@
   <h1>🖼️ Cartes de vocabulaire</h1>
   <div class="ligne">
     <input type="text" id="mot" placeholder="Écris un mot (ex : chien, pomme, voiture…)" autofocus>
-    <button onclick="proposer()">Proposer des illustrations</button>
-    <button class="secondaire" onclick="window.print()">🖨️ Imprimer</button>
-    <button class="secondaire" onclick="toutEffacer()">🗑️ Tout effacer</button>
+    <button id="btnProposer">Rechercher des images</button>
+    <button id="btnImprimer" class="secondaire">🖨️ Imprimer</button>
+    <button id="btnEffacer" class="secondaire">🗑️ Tout effacer</button>
   </div>
   <div class="ligne">
     <input type="text" id="urlImg" placeholder="…ou colle l'URL d'une image personnalisée">
-    <button class="secondaire" onclick="ajouterDepuisUrl()">Utiliser cette image</button>
+    <button id="btnUrl" class="secondaire">Utiliser cette image</button>
     <label>…ou téléverse une image : <input type="file" id="fichier" accept="image/*"></label>
   </div>
   <div id="propositions"></div>
 </div>
 
-<div id="preview">
-  <p class="vide no-print" id="vide">Aucune carte pour le moment : écris un mot ci-dessus, choisis une illustration, et les étiquettes (1/3 de page A4) apparaîtront ici.</p>
-</div>
+<div id="preview"></div>
 
 <script>
 const CATEGORIES = {
-  animaux: { chien:'🐶', chienne:'🐶', chat:'🐱', lion:'🦁', tigre:'🐯', elephant:'🐘', girafe:'🦒', zebre:'🦓', singe:'🐵', lapin:'🐰', vache:'🐄', cochon:'🐷', mouton:'🐑', chevre:'🐐', cheval:'🐴', poney:'🐴', ane:'🫏', poule:'🐔', coq:'🐓', canard:'🦆', oie:'🪿', dindon:'🦃', grenouille:'🐸', crapaud:'🐸', poisson:'🐟', requin:'🦈', baleine:'🐋', dauphin:'🐬', pieuvre:'🐙', crabe:'🦀', homard:'🦞', meduse:'🪼', escargot:'🐌', papillon:'🦋', abeille:'🐝', coccinelle:'🐞', fourmi:'🐜', araignee:'🕷️', serpent:'🐍',lezard:'🦎', crocodile:'🐊', tortue:'🐢', hibou:'🦉', chouette:'🦉', aigle:'🦅', pingouin:'🐧', flamant:'🦩', paon:'🦚', perroquet:'🦜', hippopotame:'🦛', rhinoceros:'🦏', dromadaire:'🐪', chameau:'🐫', kangourou:'🦘', koala:'🐨', panda:'🐼', ours:'🐻', loup:'🐺', renard:'🦊', ecureuil:'🐿️', herisson:'🦔', taupe:'🦡', castor:'🦫' },
-  fruits: { pomme:'🍎', poire:'🍐', banane:'🍌', orange:'🍊', citron:'🍋', pamplemousse:'🍈', raisin:'🍇', fraise:'🍓', framboise:'🫐', cerise:'🍒', peche:'🍑', abricot:'🍑', prune:'🫒', pasteque:'🍉', melon:'🍈', ananas:'🍍', mangue:'🥭', kiwi:'🥝', coco:'🥥', avocat:'🥑', noix:'🥜', cacahuete:'🥜', chataigne:'🌰' },
-  legumes: { carotte:'🥕', tomate:'🍅', brocoli:'🥦', maïs:'🌽', champignon:'🍄', aubergine:'🍆', poivron:'🫑', courgette:'🥒', concombre:'🥒', citrouille:'🎃', potiron:'🎃', salade:'🥗', laitue:'🥬', epinard:'🌿', haricot:'🫛', petitspois:'🫛', oignon:'🧅', ail:'🧄', echalote:'🧅', radis:'🍠', navet:'🫜', betterave:'🍠', asperge:'🌱', celeri:'🌿', fenouil:'🌿', artichaut:'🌵' },
-  nourriture: { pain:'🍞', baguette:'🥖', croissant:'🥐', brioche:'🍞', fromage:'🧀', beurre:'🧈', oeuf:'🥚', omelette:'🍳', lait:'🥛', yaourt:'🍦', miel:'🍯', confiture:'🍯', gateau:'🎂', tarte:'🥧', crêpe:'🥞', gaufre:'🧇', pizza:'🍕', hamburger:'🍔', frites:'🍟', hotdog:'🌭', sandwich:'🥪', soupe:'🍲', riz:'🍚', pates:'🍝', spaghetti:'🍝', lasagnes:'🍝', bonbon:'🍬', sucette:'🍭', chocolat:'🍫', tablette:'🍫', glace:'🍨', esquimau:'🍧', cornet:'🍦', gâteau:'🎂', jus:'🧃', jusdorange:'🧃', eau:'💧', limonade:'🥤', soda:'🥤', cafe:'☕', the:'🍵', chocolat chaud:'☕', cacao:'🥛' },
-  objets: { maison:'🏠', appartement:'🏢', ecole:'🏫', immeuble:'🏢', voiture:'🚗', velo:'🚲', trottinette:'🛴', avion:'✈️', bateau:'🚢', voilier:'⛵', train:'🚂', locomotive:'🚂', bus:'🚌', camion:'🚚', moto:'🏍️', tracteur:'🚜', fusee:'🚀', helicoptere:'🚁', montgolfiere:'🎈', montgolfière:'🎈', livre:'📖', cahier:'📓', crayon:'✏️', stylo:'🖊️', feutre:'🖍️', ciseaux:'✂️', colle:'🧴', regle:'📏', cartable:'🎒', ardoise:'🪧', globe:'🌍', livre ouvert:'📖', ballon:'⚽', raquette:'🎾', balle:'🎾', poupee:'🪆', nounours:'🧸', peluche:'🧸', lego:'🧱', brique:'🧱', puzzle:'🧩', toupie:'🌀', cerfvolant:'🪁', bulles:'🫧', deguisement:'🧛', instrument:'🎵', guitare:'🎸', piano:'🎹', clavier:'🎹', violon:'🎻', batterie:'🥁', tambour:'🪘', trompette:'🎺', flute:'🪈', harmonica:'🎶', micro:'🎤', cadeau:'🎁', drapeau:'🚩', des:'🎲', cartes:'🃏', echecs:'♟️', bougie:'🕯️', lanterne:'🏮', horloge:'⏰', reveil:'⏰', cle:'🔑', serrure:'🔒', porte:'🚪', fenetre:'🪟', table:'🛋️', chaise:'🪑', fauteuil:'🛋️', lit:'🛏️', lampe:'💡', ampoule:'💡', television:'📺', telephone:'📱', ordinateur:'💻', tablette:'📱', appareil photo:'📷', camera:'🎥', radio:'📻', enceinte:'🔊' },
-  nature: { soleil:'☀️', lune:'🌙', etoile:'⭐',etoiles:'✨', nuage:'☁️', arcenciel:'🌈', arc-en-ciel:'🌈', pluie:'🌧️', goutte:'💧', neige:'❄️', flocon:'❄️', orage:'⛈️', eclair:'⚡', vent:'🌬️', tempete:'🌪️', feu:'🔥', fumee:'💨', montagne:'⛰️', volcan:'🌋', colline:'⛰️', arbre:'🌳', fleur:'🌸', rose:'🌹', tulipe:'🌷', marguerite:'🌼', tournesol:'🌻', coquelicot:'🌺', cactus:'🌵', palmier:'🌴', sapin:'🌲', chene:'🌳', feuille:'🍁', trèfle:'🍀', foret:'🌲', mer:'🌊', vague:'🌊', plage:'🏖️', sable:'🏖️', ile:'🏝️', riviere:'🏞️', lac:'🏞️', etang:'🏞️', cascade:'💦', desert:'🏜️', oasis:'🌴', aurore:'🌅', coucher de soleil:'🌇', etoile filante:'🌠' },
-  vetements: { tshirt:'👕', pantalon:'👖', robe:'👗', jupe:'👗', short:'🩳', chapeau:'🎩', casquette:'🧢', bonnet:'🧶', chaussure:'👟', basket:'👟', botte:'👢', sandale:'👡', gant:'🧤', echarpe:'🧣', foulard:'🧣', lunettes:'👓', lunettes de soleil:'🕶️', montre:'⌚', sac:'👜', sac a main:'👜', cartable:'🎒', ceinture:'🪢', cravate:'👔', noeud papillon:'🎀', maillot:'🩱', pyjama:'🛌' },
-  corps: { main:'🖐️', pied:'🦶', jambe:'🦵', bras:'🦾', tete:'🧑', visage:'🙂', yeux:'👀', oeil:'👁️', nez:'👃', bouche:'👄', levres:'👄', oreille:'👂', dent:'🦷', langue:'👅', cheveux:'👱', barbe:'🧔', coeur:'❤️', os:'🦴', doigt:'☝️', pouce:'👍', ongle:'💅' },
-  emotions: { content:'😊', heureux:'😄', rire:'😂', joie:'🥳', amour:'😍', bisou:'😘', colere:'😠', triste:'😢', pleurer:'😭', peur:'😨', surprise:'😮', etonne:'😲', fatigue:'😪', dormir:'😴', malade:'🤒', fievre:'🤒', faim:'😋', soif:'🥤', malade:'🤢', maquillage:'💄', douche:'🚿', bain:'🛁', brosse a dents:'🪥', peigne:'🪮', savon:'🧼' },
-  actions: { courir:'🏃', marcher:'🚶', sauter:'🦘', nager:'🏊', voler:'🕊️', manger:'🍽️', boire:'🥤', cuisiner:'🍳', dormir:'🛌', lire:'📖', ecrire:'✍️', dessiner:'🎨', peindre:'🖌️', jouer:'🎮', danser:'💃', chanter:'🎤', parler:'🗣️', ecouter:'👂', regarder:'👀', toucher:'🖐️', sentir:'👃', penser:'🤔', rever:'💭', voyager:'✈️', conduire:'🚗', faire du velo:'🚲', camper:'⛺', pecher:'🎣', jardiner:'🌱', coudre:'🪡', tricoter:'🧶' },
-  lieux: { ville:'🏙️', campagne:'🌾', plage:'🏖️', foret:'🌲', montagne:'⛰️', hopital:'🏥', bibliotheque:'📚', musee:'🏛️', cinema:'🎬', restaurant:'🍽️', supermarche:'🏪', epicerie:'🏪', parc:'🎡', parc dattractions:'🎡', zoo:'🦁', cirque:'🎪', stade:'🏟️', ecole:'🏫', universite:'🎓', eglise:'⛪', mairie:'🏛️', gare:'🚉', aeroport:'🛫', port:'⚓', phare:'🗼', chateau:'🏰', pont:'🌉', tunnel:'🚇', ferme:'🚜', moulin:'🌾', vignoble:'🍇', champ:'🌾' },
-  metiers: { pompier:'👨‍🚒', police:'👮', medecin:'👨‍⚕️', docteur:'🩺', infirmiere:'👩‍⚕️', professeur:'👨‍🏫', instituteur:'👩‍🏫', eleve:'🧑‍🎓', cuisinier:'👨‍🍳', chef:'👨‍🍳', agriculteur:'👨‍🌾', pilote:'👨‍✈️', marin:'⚓', astronaute:'🧑‍🚀', chanteur:'🎤', danseur:'🕺', acteur:'🎭', peintre:'👨‍🎨', musicien:'🎵', sportif:'🏅', veterinaire:'👨‍⚕️', boulanger:'🥖', boucher:'🔪', coiffeur:'💇', plombier:'🔧', electricien:'💡', mecanicien:'🔧', pompiste:'⛽', serveur:'🤵', vendeur:'🧑‍💼' },
-  fetes: { anniversaire:'🎂', noel:'🎄', Paques:'🐰', halloween:'🎃', carnaval:'🎭', mariage:'💒', saintvalentin:'💘', fete:'🎉', nouvelan:'🎆', feu dartifice:'🎆', gateau danniversaire:'🎂', bougies:'🕯️' }
+  animaux: { chien:'🐶', chat:'🐱', lion:'🦁', tigre:'🐯', elephant:'🐘', girafe:'🦒', zebre:'🦓', singe:'🐵', lapin:'🐰', vache:'🐄', cochon:'🐷', mouton:'🐑', cheval:'🐴', poule:'🐔', canard:'🦆', grenouille:'🐸', poisson:'🐟', requin:'🦈', baleine:'🐋', dauphin:'🐬', pieuvre:'🐙', crabe:'🦀', escargot:'🐌', papillon:'🦋', abeille:'🐝', coccinelle:'🐞', serpent:'🐍', hibou:'🦉', aigle:'🦅', pingouin:'🐧', panda:'🐼', ours:'🐻', loup:'🐺', renard:'🦊', herisson:'🦔', kangourou:'🦘', koala:'🐨' },
+  fruits: { pomme:'🍎', poire:'🍐', banane:'🍌', orange:'🍊', citron:'🍋', raisin:'🍇', fraise:'🍓', cerise:'🍒', peche:'🍑', pasteque:'🍉', melon:'🍈', ananas:'🍍', mangue:'🥭', kiwi:'🥝', avocat:'🥑' },
+  legumes: { carotte:'🥕', tomate:'🍅', brocoli:'🥦', maïs:'🌽', champignon:'🍄', aubergine:'🍆', poivron:'🫑', courgette:'🥒', citrouille:'🎃', salade:'🥗', oignon:'🧅', ail:'🧄' },
+  nourriture: { pain:'🍞', baguette:'🥖', croissant:'🥐', fromage:'🧀', oeuf:'🥚', lait:'🥛', miel:'🍯', gateau:'🎂', pizza:'🍕', hamburger:'🍔', frites:'🍟', sandwich:'🥪', soupe:'🍲', riz:'🍚', pates:'🍝', bonbon:'🍬', chocolat:'🍫', glace:'🍨', jus:'🧃', eau:'💧', cafe:'☕', the:'🍵' },
+  objets: { maison:'🏠', ecole:'🏫', voiture:'🚗', velo:'🚲', avion:'✈️', bateau:'🚢', train:'🚂', bus:'🚌', camion:'🚚', moto:'🏍️', fusee:'🚀', livre:'📖', crayon:'✏️', stylo:'🖊️', ciseaux:'✂️', cartable:'🎒', ballon:'⚽', poupee:'🪆', nounours:'🧸', guitare:'🎸', piano:'🎹', violon:'🎻', cadeau:'🎁', horloge:'⏰', cle:'🔑', lampe:'💡', television:'📺', telephone:'📱', ordinateur:'💻' },
+  nature: { soleil:'☀️', lune:'🌙', etoile:'⭐', nuage:'☁️', arcenciel:'🌈', pluie:'🌧️', neige:'❄️', orage:'⛈️', feu:'🔥', montagne:'⛰️', arbre:'🌳', fleur:'🌸', rose:'🌹', tournesol:'🌻', cactus:'🌵', palmier:'🌴', sapin:'🌲', feuille:'🍁', mer:'🌊', plage:'🏖️', foret:'🌲' },
+  vetements: { tshirt:'👕', pantalon:'👖', robe:'👗', chapeau:'🎩', casquette:'🧢', chaussure:'👟', botte:'👢', gant:'🧤', echarpe:'🧣', lunettes:'👓', montre:'⌚' },
+  emotions: { content:'😊', heureux:'😄', rire:'😂', amour:'😍', colere:'😠', triste:'😢', peur:'😨', surprise:'😮', fatigue:'😪', dormir:'😴', malade:'🤒' },
+  lieux: { ville:'🏙️', campagne:'🌾', ecole:'🏫', hopital:'🏥', cinema:'🎬', restaurant:'🍽️', parc:'🎡', zoo:'🦁', cirque:'🎪', stade:'🏟️', plage:'🏖️', chateau:'🏰', ferme:'🚜' }
 };
 const GENERIQUES = ['⭐','❤️','🌈','🎈','🐶','🍎','🌳','🚗'];
 
@@ -101,7 +98,7 @@ function normaliser(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLower
 function trouverCategorie(mot){
   const m = normaliser(mot);
   const mots = m.split(/\s+/).filter(w => w.length >= 2);
-  for (const [cat, dict] of Object.entries(CATEGORIES)){
+  for (const dict of Object.values(CATEGORIES)){
     for (const cle of Object.keys(dict)){
       if (cle === m) return { dict, cle };
       for (const w of mots){
@@ -112,58 +109,111 @@ function trouverCategorie(mot){
   return null;
 }
 
-function proposer(){
+async function chercherOpenverse(mot){
+  const u = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(mot) + '&page_size=12';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.results || [])
+    .map(x => ({ thumb: x.thumbnail || x.url, full: x.url, titre: x.title || '' }))
+    .filter(x => x.full);
+}
+
+async function chercherWikimedia(mot){
+  const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*'
+    + '&generator=search&gsrnamespace=6&gsrlimit=12'
+    + '&gsrsearch=' + encodeURIComponent(mot + ' filetype:bitmap')
+    + '&prop=imageinfo&iiprop=url&iiurlwidth=400';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const pages = (j.query && j.query.pages) ? Object.values(j.query.pages) : [];
+  return pages
+    .map(p => {
+      const ii = p.imageinfo && p.imageinfo[0];
+      return ii ? { thumb: ii.thumburl || ii.url, full: ii.url, titre: p.title || '' } : null;
+    })
+    .filter(Boolean);
+}
+
+async function proposer(){
   const mot = inputMot.value.trim();
   if (!mot){ inputMot.focus(); return; }
+  propBox.innerHTML = '';
+  const chargement = document.createElement('p');
+  chargement.className = 'hint';
+  chargement.textContent = '🔎 Recherche d\'images pour « ' + mot + ' »…';
+  propBox.appendChild(chargement);
+
+  let images = [];
+  let source = '';
+  try { images = await chercherOpenverse(mot); source = 'Openverse'; } catch (e) { images = []; }
+  if (!images.length){
+    try { images = await chercherWikimedia(mot); source = 'Wikimedia Commons'; } catch (e) { images = []; }
+  }
+
+  propBox.innerHTML = '';
+  if (images.length){
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = '🖼️ ' + images.length + ' image(s) trouvée(s) (' + source + ') — clique sur une image pour créer la carte « ' + mot + ' » :';
+    propBox.appendChild(p);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    images.slice(0, 12).forEach(im => {
+      const b = document.createElement('button');
+      b.className = 'prop';
+      b.title = im.titre || mot;
+      const img = document.createElement('img');
+      img.src = im.thumb;
+      img.alt = mot;
+      img.loading = 'lazy';
+      img.onerror = () => { b.style.display = 'none'; };
+      b.appendChild(img);
+      b.onclick = () => ajouterCarte(im.full, mot);
+      grid.appendChild(b);
+    });
+    propBox.appendChild(grid);
+  } else {
+    const p = document.createElement('p');
+    p.className = 'erreur';
+    p.textContent = '⚠️ Aucune image en ligne (connexion Internet requise). Illustrations de secours :';
+    propBox.appendChild(p);
+    afficherEmojis(mot);
+  }
+}
+
+function afficherEmojis(mot){
   const trouve = trouverCategorie(mot);
   let liste;
   if (trouve){
     const em = trouve.dict[trouve.cle];
-    const vals = Object.values(trouve.dict);
-    liste = [em, ...vals.filter(v => v !== em)].slice(0, 8);
+    liste = [em, ...Object.values(trouve.dict).filter(v => v !== em)].slice(0, 8);
   } else {
     liste = GENERIQUES;
   }
-  propBox.innerHTML = '';
-  const p = document.createElement('p');
-  p.className = 'hint';
-  p.textContent = 'Choisis une illustration pour « ' + mot + ' » :';
   const grid = document.createElement('div');
   grid.className = 'grid';
   liste.forEach(em => {
     const b = document.createElement('button');
-    b.className = 'prop';
+    b.className = 'prop emoji';
     b.textContent = em;
-    b.title = 'Ajouter la carte « ' + mot + ' »';
     b.onclick = () => ajouterCarte(em, mot);
     grid.appendChild(b);
   });
-  propBox.appendChild(p);
   propBox.appendChild(grid);
 }
 
 function ajouterDepuisUrl(){
   const mot = inputMot.value.trim();
   const url = inputUrl.value.trim();
-  if (!mot || !url){ return; }
+  if (!mot || !url) return;
   ajouterCarte(url, mot);
   inputUrl.value = '';
 }
 
-document.getElementById('fichier').addEventListener('change', function(e){
-  const mot = inputMot.value.trim();
-  const f = e.target.files[0];
-  if (!mot || !f) return;
-  const r = new FileReader();
-  r.onload = () => ajouterCarte(r.result, mot);
-  r.readAsDataURL(f);
-  e.target.value = '';
-});
-
-inputMot.addEventListener('keydown', e => { if (e.key === 'Enter') proposer(); });
-
 function ajouterCarte(img, mot){
-  cartes.push({ img, mot });
+  cartes.push({ img: img, mot: mot });
   inputMot.value = '';
   propBox.innerHTML = '';
   rendre();
@@ -179,7 +229,7 @@ function rendre(){
   if (!cartes.length){
     const p = document.createElement('p');
     p.className = 'vide no-print';
-    p.textContent = 'Aucune carte pour le moment : écris un mot ci-dessus, choisis une illustration, et les étiquettes (1/3 de page A4) apparaîtront ici.';
+    p.textContent = 'Aucune carte pour le moment : écris un mot ci-dessus, lance la recherche d\'images, clique sur une image, et les étiquettes (1/3 de page A4) apparaîtront ici.';
     preview.appendChild(p);
     return;
   }
@@ -232,6 +282,21 @@ function elementCarte(c, index){
 
   return card;
 }
+
+document.getElementById('btnProposer').addEventListener('click', proposer);
+document.getElementById('btnImprimer').addEventListener('click', () => window.print());
+document.getElementById('btnEffacer').addEventListener('click', toutEffacer);
+document.getElementById('btnUrl').addEventListener('click', ajouterDepuisUrl);
+inputMot.addEventListener('keydown', e => { if (e.key === 'Enter') proposer(); });
+document.getElementById('fichier').addEventListener('change', function(e){
+  const mot = inputMot.value.trim();
+  const f = e.target.files[0];
+  if (!mot || !f) return;
+  const r = new FileReader();
+  r.onload = () => ajouterCarte(r.result, mot);
+  r.readAsDataURL(f);
+  e.target.value = '';
+});
 
 rendre();
 </script>
