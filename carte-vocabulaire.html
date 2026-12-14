@@ -94,6 +94,7 @@ const CATEGORIES = {
   lieux: { ville:'🏙️', campagne:'🌾', hopital:'🏥', cinema:'🎬', restaurant:'🍽️', parc:'🎡', zoo:'🦁', cirque:'🎪', stade:'🏟️', chateau:'🏰', ferme:'🚜' }
 };
 const GENERIQUES = ['⭐','❤️','🌈','🎈','🐶','🍎','🌳','🚗'];
+const FR_EN = { chien:'dog', chat:'cat', lion:'lion', tigre:'tiger', elephant:'elephant', girafe:'giraffe', zebre:'zebra', singe:'monkey', lapin:'rabbit', vache:'cow', cochon:'pig', mouton:'sheep', cheval:'horse', poule:'chicken', canard:'duck', grenouille:'frog', poisson:'fish', requin:'shark', baleine:'whale', dauphin:'dolphin', pieuvre:'octopus', crabe:'crab', escargot:'snail', papillon:'butterfly', abeille:'bee', coccinelle:'ladybug', serpent:'snake', hibou:'owl', aigle:'eagle', pingouin:'penguin', panda:'panda', ours:'bear', loup:'wolf', renard:'fox', herisson:'hedgehog', kangourou:'kangaroo', koala:'koala', pomme:'apple', poire:'pear', banane:'banana', orange:'orange', citron:'lemon', raisin:'grape', fraise:'strawberry', cerise:'cherry', peche:'peach', pasteque:'watermelon', melon:'melon', ananas:'pineapple', mangue:'mango', kiwi:'kiwi', avocat:'avocado', carotte:'carrot', tomate:'tomato', brocoli:'broccoli', mais:'corn', champignon:'mushroom', aubergine:'eggplant', poivron:'pepper', courgette:'zucchini', citrouille:'pumpkin', salade:'salad', oignon:'onion', ail:'garlic', pain:'bread', baguette:'baguette', croissant:'croissant', fromage:'cheese', oeuf:'egg', lait:'milk', miel:'honey', gateau:'cake', pizza:'pizza', hamburger:'hamburger', frites:'fries', sandwich:'sandwich', soupe:'soup', riz:'rice', pates:'pasta', bonbon:'candy', chocolat:'chocolate', glace:'ice cream', jus:'juice', eau:'water', cafe:'coffee', the:'tea', maison:'house', ecole:'school', voiture:'car', velo:'bicycle', avion:'airplane', bateau:'boat', train:'train', bus:'bus', camion:'truck', moto:'motorcycle', fusee:'rocket', livre:'book', crayon:'pencil', stylo:'pen', ciseaux:'scissors', cartable:'schoolbag', ballon:'ball', poupee:'doll', nounours:'teddy bear', guitare:'guitar', piano:'piano', violon:'violin', cadeau:'gift', horloge:'clock', cle:'key', lampe:'lamp', television:'television', telephone:'phone', ordinateur:'computer', soleil:'sun', lune:'moon', etoile:'star', nuage:'cloud', arcenciel:'rainbow', pluie:'rain', neige:'snow', orage:'storm', feu:'fire', montagne:'mountain', arbre:'tree', fleur:'flower', rose:'rose', tournesol:'sunflower', cactus:'cactus', palmier:'palm tree', sapin:'fir tree', feuille:'leaf', mer:'sea', plage:'beach', foret:'forest', tshirt:'t-shirt', pantalon:'pants', robe:'dress', chapeau:'hat', casquette:'cap', chaussure:'shoe', botte:'boot', gant:'glove', echarpe:'scarf', lunettes:'glasses', montre:'watch', content:'happy', heureux:'happy', rire:'laugh', amour:'love', colere:'anger', triste:'sad', peur:'fear', surprise:'surprise', fatigue:'tired', dormir:'sleep', malade:'sick', ville:'city', campagne:'countryside', hopital:'hospital', cinema:'cinema', restaurant:'restaurant', parc:'park', zoo:'zoo', cirque:'circus', stade:'stadium', chateau:'castle', ferme:'farm' };
 const CARTES_PAR_PAGE = 6;
 
 let cartes = [];
@@ -174,6 +175,31 @@ async function chercherWikimedia(mot){
     .filter(Boolean);
 }
 
+function requetes(mot){
+  const m = normaliser(mot);
+  const mots = m.split(/\s+/).filter(w => w.length >= 2);
+  const en = FR_EN[m] || FR_EN[mots[0]] || null;
+  return en && en !== m ? [mot, en] : [mot];
+}
+
+async function chercherToutes(mot){
+  const qs = requetes(mot);
+  const g = googleConfig();
+  const sources = new Set();
+  const taches = [];
+  const ajouter = (promesse, nom) => taches.push(
+    promesse.then(r => { if (r.length) sources.add(nom); return r; }).catch(() => [])
+  );
+  if (g.key && g.cx) qs.forEach(q => ajouter(chercherGoogle(q, g.key, g.cx), 'Google Images'));
+  qs.forEach(q => ajouter(chercherOpenverse(q), 'Openverse'));
+  qs.forEach(q => ajouter(chercherFlickr(q), 'Flickr'));
+  qs.forEach(q => ajouter(chercherWikimedia(q), 'Wikimedia'));
+  const tous = (await Promise.all(taches)).flat();
+  const vus = new Set();
+  const images = tous.filter(im => { if (!im.full || vus.has(im.full)) return false; vus.add(im.full); return true; });
+  return { images: images.slice(0, 16), source: [...sources].join(' · ') };
+}
+
 async function proposer(){
   const mot = inputMot.value.trim();
   if (!mot){ inputMot.focus(); return; }
@@ -183,21 +209,9 @@ async function proposer(){
   chargement.textContent = '🔎 Recherche d\'images pour « ' + mot + ' »…';
   propBox.appendChild(chargement);
 
-  let images = [];
-  let source = '';
-  const g = googleConfig();
-  if (g.key && g.cx){
-    try { images = await chercherGoogle(mot, g.key, g.cx); source = 'Google Images'; } catch (e) { images = []; }
-  }
-  if (!images.length){
-    try { images = await chercherOpenverse(mot); source = 'Openverse'; } catch (e) { images = []; }
-  }
-  if (!images.length){
-    try { images = await chercherFlickr(mot); source = 'Flickr'; } catch (e) { images = []; }
-  }
-  if (!images.length){
-    try { images = await chercherWikimedia(mot); source = 'Wikimedia Commons'; } catch (e) { images = []; }
-  }
+  const res = await chercherToutes(mot);
+  const images = res.images;
+  const source = res.source;
 
   propBox.innerHTML = '';
   if (images.length){
@@ -207,7 +221,7 @@ async function proposer(){
     propBox.appendChild(p);
     const grid = document.createElement('div');
     grid.className = 'grid';
-    images.slice(0, 12).forEach(im => {
+    images.forEach(im => {
       const b = document.createElement('button');
       b.className = 'prop';
       b.title = im.titre || mot;
