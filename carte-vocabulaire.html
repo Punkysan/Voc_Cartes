@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Patrick+Hand&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.cdnfonts.com/css/belle-allure" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   body { font-family: 'Andika', 'Segoe UI', Arial, sans-serif; margin: 0; background: #eef1f5; color: #222; }
@@ -42,7 +43,7 @@
   .mots { text-align: center; padding-top: 2mm; }
   .mots .cap { font-family: 'Andika', Arial, sans-serif; font-weight: 700; text-transform: uppercase; font-size: 10mm; letter-spacing: .6mm; line-height: 1.15; }
   .mots .script { font-family: 'Patrick Hand', cursive; font-size: 9mm; margin-top: 1mm; line-height: 1.1; }
-  .mots .cur { font-family: 'Dancing Script', cursive; font-size: 9.5mm; margin-top: .5mm; line-height: 1.1; }
+  .mots .cur { font-family: 'Belle Allure', 'Dancing Script', cursive; font-size: 11mm; margin-top: .5mm; line-height: 1.1; }
   .suppr { position: absolute; top: 2mm; right: 2mm; padding: 2px 8px; font-size: 12px; background: #dc2626; border-radius: 6px; }
 
   @page { size: A4; margin: 0; }
@@ -69,6 +70,11 @@
     <input type="text" id="urlImg" placeholder="…ou colle l'URL d'une image personnalisée">
     <button id="btnUrl" class="secondaire">Utiliser cette image</button>
     <label>…ou téléverse une image : <input type="file" id="fichier" accept="image/*"></label>
+  </div>
+  <div class="ligne">
+    <input type="password" id="googleKey" placeholder="Clé API Google Images (optionnel)">
+    <input type="text" id="googleCx" placeholder="CX du Programmable Search Engine (optionnel)">
+    <span class="hint">Laisser vide pour utiliser Openverse / Flickr / Wikimedia. Si remplis, la recherche passe par Google Images (clé envoyée uniquement à googleapis.com, stockée localement).</span>
   </div>
   <div id="propositions"></div>
 </div>
@@ -112,6 +118,29 @@ function trouverCategorie(mot){
   return null;
 }
 
+async function chercherGoogle(mot, key, cx){
+  const u = 'https://www.googleapis.com/customsearch/v1?key=' + encodeURIComponent(key)
+    + '&cx=' + encodeURIComponent(cx)
+    + '&searchType=image&num=10&safe=active&q=' + encodeURIComponent(mot);
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.items || [])
+    .map(x => ({ thumb: (x.image && x.image.thumbnailLink) || x.link, full: x.link, titre: x.title || '' }))
+    .filter(x => x.full);
+}
+
+async function chercherFlickr(mot){
+  const u = 'https://www.flickr.com/services/feeds/photos_public.gne?tags=' + encodeURIComponent(mot)
+    + '&tagmode=any&format=json&nojsoncallback=1';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.items || [])
+    .map(x => ({ thumb: x.media && x.media.m, full: x.media && x.media.m, titre: x.title || '' }))
+    .filter(x => x.full);
+}
+
 async function chercherOpenverse(mot){
   const u = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(mot) + '&page_size=12';
   const r = await fetch(u);
@@ -150,7 +179,16 @@ async function proposer(){
 
   let images = [];
   let source = '';
-  try { images = await chercherOpenverse(mot); source = 'Openverse'; } catch (e) { images = []; }
+  const g = googleConfig();
+  if (g.key && g.cx){
+    try { images = await chercherGoogle(mot, g.key, g.cx); source = 'Google Images'; } catch (e) { images = []; }
+  }
+  if (!images.length){
+    try { images = await chercherOpenverse(mot); source = 'Openverse'; } catch (e) { images = []; }
+  }
+  if (!images.length){
+    try { images = await chercherFlickr(mot); source = 'Flickr'; } catch (e) { images = []; }
+  }
   if (!images.length){
     try { images = await chercherWikimedia(mot); source = 'Wikimedia Commons'; } catch (e) { images = []; }
   }
@@ -285,6 +323,16 @@ function elementCarte(c, index){
 
   return card;
 }
+
+const inputGoogleKey = document.getElementById('googleKey');
+const inputGoogleCx = document.getElementById('googleCx');
+inputGoogleKey.value = localStorage.getItem('vocGoogleKey') || '';
+inputGoogleCx.value = localStorage.getItem('vocGoogleCx') || '';
+function googleConfig(){
+  return { key: inputGoogleKey.value.trim(), cx: inputGoogleCx.value.trim() };
+}
+inputGoogleKey.addEventListener('change', () => localStorage.setItem('vocGoogleKey', inputGoogleKey.value.trim()));
+inputGoogleCx.addEventListener('change', () => localStorage.setItem('vocGoogleCx', inputGoogleCx.value.trim()));
 
 document.getElementById('btnProposer').addEventListener('click', proposer);
 document.getElementById('btnImprimer').addEventListener('click', () => window.print());
