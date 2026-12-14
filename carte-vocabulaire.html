@@ -65,6 +65,7 @@
     <button id="btnProposer">Rechercher des images</button>
     <button id="btnImprimer" class="secondaire">🖨️ Imprimer</button>
     <button id="btnEffacer" class="secondaire">🗑️ Tout effacer</button>
+    <span id="compteur" class="hint"></span>
   </div>
   <div class="ligne">
     <input type="text" id="urlImg" placeholder="…ou colle l'URL d'une image personnalisée">
@@ -98,6 +99,8 @@ const FR_EN = { chien:'dog', chat:'cat', lion:'lion', tigre:'tiger', elephant:'e
 const CARTES_PAR_PAGE = 6;
 
 let cartes = [];
+try { cartes = JSON.parse(localStorage.getItem('vocCartes') || '[]'); } catch (e) { cartes = []; }
+function sauvegarder(){ try { localStorage.setItem('vocCartes', JSON.stringify(cartes)); } catch (e) {} }
 const inputMot = document.getElementById('mot');
 const inputUrl = document.getElementById('urlImg');
 const propBox = document.getElementById('propositions');
@@ -199,10 +202,31 @@ async function traduireEn(mot){
   return null;
 }
 
+function nettoyerMot(mot){
+  return normaliser(mot)
+    .replace(/^(le|la|les|un|une|des|du|de|d)\s+/, '')
+    .replace(/^l'/, '')
+    .trim();
+}
+
+function varianteSinguliere(q){
+  const s = q.replace(/s$/, '');
+  return (s.length > 2 && s !== q) ? s : null;
+}
+
 async function requetes(mot){
-  const en = await traduireEn(mot);
-  if (en && normaliser(en) !== normaliser(mot)) return [en, mot];
-  return [mot];
+  const propre = nettoyerMot(mot);
+  const en = await traduireEn(propre);
+  const qs = [];
+  if (en && normaliser(en) !== normaliser(propre)){
+    qs.push(en);
+    const enSing = varianteSinguliere(en);
+    if (enSing && normaliser(enSing) !== normaliser(en)) qs.push(enSing);
+  }
+  qs.push(propre);
+  const sing = varianteSinguliere(propre);
+  if (sing && !qs.includes(sing)) qs.push(sing);
+  return [...new Set(qs)];
 }
 
 async function chercherToutes(mot){
@@ -298,6 +322,7 @@ function ajouterDepuisUrl(){
 
 function ajouterCarte(img, mot){
   cartes.push({ img: img, mot: mot });
+  sauvegarder();
   inputMot.value = '';
   propBox.innerHTML = '';
   rendre();
@@ -305,6 +330,7 @@ function ajouterCarte(img, mot){
 
 function toutEffacer(){
   cartes = [];
+  sauvegarder();
   rendre();
 }
 
@@ -313,10 +339,12 @@ function rendre(){
   if (!cartes.length){
     const p = document.createElement('p');
     p.className = 'vide no-print';
-    p.textContent = 'Aucune carte pour le moment : écris un mot ci-dessus, lance la recherche d\'images, clique sur une image, et les étiquettes (1/6 de page A4, 6 par feuille) apparaîtront ici.';
+    p.textContent = 'Aucune carte pour le moment : écris un mot ci-dessus, lance la recherche d\'images, clique sur une image, et les étiquettes (1/6 de page A4, 6 par feuille) apparaîtront ici. Tes cartes sont enregistrées automatiquement dans ce navigateur.';
     preview.appendChild(p);
-    return;
   }
+  const compteur = document.getElementById('compteur');
+  if (compteur) compteur.textContent = cartes.length + ' carte(s) · ' + Math.ceil(cartes.length / CARTES_PAR_PAGE) + ' feuille(s)';
+  if (!cartes.length) return;
   for (let i = 0; i < cartes.length; i += CARTES_PAR_PAGE){
     const page = document.createElement('div');
     page.className = 'page';
@@ -333,7 +361,7 @@ function elementCarte(c, index){
   suppr.className = 'suppr no-print';
   suppr.textContent = '✕';
   suppr.title = 'Supprimer cette carte';
-  suppr.onclick = () => { cartes.splice(index, 1); rendre(); };
+  suppr.onclick = () => { cartes.splice(index, 1); sauvegarder(); rendre(); };
   card.appendChild(suppr);
 
   const zoneImg = document.createElement('div');
@@ -342,6 +370,7 @@ function elementCarte(c, index){
     const im = document.createElement('img');
     im.src = c.img;
     im.alt = c.mot;
+    im.onerror = () => { zoneImg.textContent = '🖼️'; };
     zoneImg.appendChild(im);
   } else {
     zoneImg.textContent = c.img;
@@ -350,6 +379,7 @@ function elementCarte(c, index){
 
   const mots = document.createElement('div');
   mots.className = 'mots';
+  mots.title = 'Double-clic pour modifier le mot';
   const cap = document.createElement('div');
   cap.className = 'cap';
   cap.textContent = c.mot.toUpperCase();
@@ -362,6 +392,10 @@ function elementCarte(c, index){
   mots.appendChild(cap);
   mots.appendChild(script);
   mots.appendChild(cur);
+  mots.ondblclick = () => {
+    const nv = prompt('Nouveau texte de la carte :', c.mot);
+    if (nv && nv.trim()){ c.mot = nv.trim(); sauvegarder(); rendre(); }
+  };
   card.appendChild(mots);
 
   return card;
