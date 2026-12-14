@@ -175,15 +175,38 @@ async function chercherWikimedia(mot){
     .filter(Boolean);
 }
 
-function requetes(mot){
+async function traduireEn(mot){
   const m = normaliser(mot);
   const mots = m.split(/\s+/).filter(w => w.length >= 2);
-  const en = FR_EN[m] || FR_EN[mots[0]] || null;
-  return en && en !== m ? [mot, en] : [mot];
+  if (FR_EN[m]) return FR_EN[m];
+  if (mots[0] && FR_EN[mots[0]]) return FR_EN[mots[0]];
+  try {
+    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(mot) + '&langpair=fr%7Cen');
+    if (r.ok){
+      const j = await r.json();
+      const t = j && j.responseData && j.responseData.translatedText;
+      if (t && typeof t === 'string' && !/quota|exceeded|invalid/i.test(t)) return t.toLowerCase();
+    }
+  } catch (e) {}
+  try {
+    const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=' + encodeURIComponent(mot));
+    if (r.ok){
+      const j = await r.json();
+      const t = j && j[0] && j[0].map(s => s[0]).join('');
+      if (t) return t.toLowerCase();
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function requetes(mot){
+  const en = await traduireEn(mot);
+  if (en && normaliser(en) !== normaliser(mot)) return [en, mot];
+  return [mot];
 }
 
 async function chercherToutes(mot){
-  const qs = requetes(mot);
+  const qs = await requetes(mot);
   const g = googleConfig();
   const sources = new Set();
   const taches = [];
