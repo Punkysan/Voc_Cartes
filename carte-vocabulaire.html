@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartes de vocabulaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Patrick+Hand&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<link href="https://fonts.cdnfonts.com/css/belle-allure" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Andika', 'Segoe UI', Arial, sans-serif; margin: 0; background: #eef1f5; color: #222; }
+
+  .toolbar { position: sticky; top: 0; z-index: 10; background: #fff; padding: 12px 18px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .toolbar h1 { margin: 0 0 10px; font-size: 20px; }
+  .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  input[type="text"] { padding: 8px 10px; font-size: 15px; border: 1px solid #bbb; border-radius: 8px; min-width: 220px; font-family: inherit; }
+  button { padding: 8px 14px; font-size: 14px; border: none; border-radius: 8px; background: #2f6fed; color: #fff; cursor: pointer; font-family: inherit; }
+  button:hover { background: #1f5ad0; }
+  button.secondaire { background: #6b7280; }
+  button.secondaire:hover { background: #4b5563; }
+  .hint { margin: 6px 0; font-size: 14px; color: #444; }
+  .erreur { margin: 6px 0; font-size: 14px; color: #b91c1c; }
+
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+  .prop { padding: 4px; background: #fff; border: 2px solid #d4d9e2; border-radius: 12px; line-height: 0; }
+  .prop:hover { border-color: #2f6fed; background: #eaf1ff; }
+  .prop img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; display: block; }
+  .prop.emoji { font-size: 40px; line-height: 1; padding: 12px 14px; }
+
+  #preview { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  @media screen { #preview { zoom: .45; } }
+  .vide { background: #fff; padding: 30px 40px; border-radius: 12px; color: #666; }
+
+  /* Feuille A4 portrait découpée en 6 étiquettes (grille 2 x 3) */
+  .page { width: 210mm; height: 297mm; background: #fff; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+  .card { display: flex; flex-direction: column; position: relative; padding: 4mm 5mm; border-right: 1.5px dashed #9aa3af; border-bottom: 1.5px dashed #9aa3af; overflow: hidden; }
+  .card:nth-child(2n) { border-right: none; }
+  .card:nth-child(n+5) { border-bottom: none; }
+  .card .img { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 30mm; line-height: 1; overflow: hidden; min-height: 0; }
+  .card .img img { max-width: 100%; max-height: 52mm; object-fit: contain; }
+  .mots { text-align: center; padding-top: 2mm; }
+  .mots .cap { font-family: 'Andika', Arial, sans-serif; font-weight: 700; text-transform: uppercase; font-size: 10mm; letter-spacing: .6mm; line-height: 1.15; }
+  .mots .script { font-family: 'Patrick Hand', cursive; font-size: 9mm; margin-top: 1mm; line-height: 1.1; }
+  .mots .cur { font-family: 'Belle Allure', 'Dancing Script', cursive; font-size: 11mm; margin-top: .5mm; line-height: 1.1; }
+  .suppr { position: absolute; top: 2mm; right: 2mm; padding: 2px 8px; font-size: 12px; background: #dc2626; border-radius: 6px; }
+
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    #preview { zoom: 1; padding: 0; gap: 0; }
+    .page { box-shadow: none; page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <h1>🖼️ Cartes de vocabulaire</h1>
+  <div class="ligne">
+    <input type="text" id="mot" placeholder="Écris un mot (ex : chien, pomme, voiture…)" autofocus>
+    <button id="btnProposer">Rechercher des images</button>
+    <button id="btnImprimer" class="secondaire">🖨️ Imprimer</button>
+    <button id="btnEffacer" class="secondaire">🗑️ Tout effacer</button>
+    <span id="compteur" class="hint"></span>
+  </div>
+  <div class="ligne">
+    <input type="text" id="urlImg" placeholder="…ou colle l'URL d'une image personnalisée">
+    <button id="btnUrl" class="secondaire">Utiliser cette image</button>
+    <label>…ou téléverse une image : <input type="file" id="fichier" accept="image/*"></label>
+  </div>
+  <div class="ligne">
+    <input type="password" id="googleKey" placeholder="Clé API Google Images (optionnel)">
+    <input type="text" id="googleCx" placeholder="CX du Programmable Search Engine (optionnel)">
+    <span class="hint">Laisser vide pour utiliser Openverse / Flickr / Wikimedia. Si remplis, la recherche passe par Google Images (clé envoyée uniquement à googleapis.com, stockée localement).</span>
+  </div>
+  <div id="propositions"></div>
+</div>
+
+<div id="preview"></div>
+
+<script>
+const CATEGORIES = {
+  animaux: { chien:'🐶', chat:'🐱', lion:'🦁', tigre:'🐯', elephant:'🐘', girafe:'🦒', zebre:'🦓', singe:'🐵', lapin:'🐰', vache:'🐄', cochon:'🐷', mouton:'🐑', cheval:'🐴', poule:'🐔', canard:'🦆', grenouille:'🐸', poisson:'🐟', requin:'🦈', baleine:'🐋', dauphin:'🐬', pieuvre:'🐙', crabe:'🦀', escargot:'🐌', papillon:'🦋', abeille:'🐝', coccinelle:'🐞', serpent:'🐍', hibou:'🦉', aigle:'🦅', pingouin:'🐧', panda:'🐼', ours:'🐻', loup:'🐺', renard:'🦊', herisson:'🦔', kangourou:'🦘', koala:'🐨' },
+  fruits: { pomme:'🍎', poire:'🍐', banane:'🍌', orange:'🍊', citron:'🍋', raisin:'🍇', fraise:'🍓', cerise:'🍒', peche:'🍑', pasteque:'🍉', melon:'🍈', ananas:'🍍', mangue:'🥭', kiwi:'🥝', avocat:'🥑' },
+  legumes: { carotte:'🥕', tomate:'🍅', brocoli:'🥦', maïs:'🌽', champignon:'🍄', aubergine:'🍆', poivron:'🫑', courgette:'🥒', citrouille:'🎃', salade:'🥗', oignon:'🧅', ail:'🧄' },
+  nourriture: { pain:'🍞', baguette:'🥖', croissant:'🥐', fromage:'🧀', oeuf:'🥚', lait:'🥛', miel:'🍯', gateau:'🎂', pizza:'🍕', hamburger:'🍔', frites:'🍟', sandwich:'🥪', soupe:'🍲', riz:'🍚', pates:'🍝', bonbon:'🍬', chocolat:'🍫', glace:'🍨', jus:'🧃', eau:'💧', cafe:'☕', the:'🍵' },
+  objets: { maison:'🏠', ecole:'🏫', voiture:'🚗', velo:'🚲', avion:'✈️', bateau:'🚢', train:'🚂', bus:'🚌', camion:'🚚', moto:'🏍️', fusee:'🚀', livre:'📖', crayon:'✏️', stylo:'🖊️', ciseaux:'✂️', cartable:'🎒', ballon:'⚽', poupee:'🪆', nounours:'🧸', guitare:'🎸', piano:'🎹', violon:'🎻', cadeau:'🎁', horloge:'⏰', cle:'🔑', lampe:'💡', television:'📺', telephone:'📱', ordinateur:'💻' },
+  nature: { soleil:'☀️', lune:'🌙', etoile:'⭐', nuage:'☁️', arcenciel:'🌈', pluie:'🌧️', neige:'❄️', orage:'⛈️', feu:'🔥', montagne:'⛰️', arbre:'🌳', fleur:'🌸', rose:'🌹', tournesol:'🌻', cactus:'🌵', palmier:'🌴', sapin:'🌲', feuille:'🍁', mer:'🌊', plage:'🏖️', foret:'🌲' },
+  vetements: { tshirt:'👕', pantalon:'👖', robe:'👗', chapeau:'🎩', casquette:'🧢', chaussure:'👟', botte:'👢', gant:'🧤', echarpe:'🧣', lunettes:'👓', montre:'⌚' },
+  emotions: { content:'😊', heureux:'😄', rire:'😂', amour:'😍', colere:'😠', triste:'😢', peur:'😨', surprise:'😮', fatigue:'😪', dormir:'😴', malade:'🤒' },
+  lieux: { ville:'🏙️', campagne:'🌾', hopital:'🏥', cinema:'🎬', restaurant:'🍽️', parc:'🎡', zoo:'🦁', cirque:'🎪', stade:'🏟️', chateau:'🏰', ferme:'🚜' }
+};
+const GENERIQUES = ['⭐','❤️','🌈','🎈','🐶','🍎','🌳','🚗'];
+const FR_EN = { chien:'dog', chat:'cat', lion:'lion', tigre:'tiger', elephant:'elephant', girafe:'giraffe', zebre:'zebra', singe:'monkey', lapin:'rabbit', vache:'cow', cochon:'pig', mouton:'sheep', cheval:'horse', poule:'chicken', canard:'duck', grenouille:'frog', poisson:'fish', requin:'shark', baleine:'whale', dauphin:'dolphin', pieuvre:'octopus', crabe:'crab', escargot:'snail', papillon:'butterfly', abeille:'bee', coccinelle:'ladybug', serpent:'snake', hibou:'owl', aigle:'eagle', pingouin:'penguin', panda:'panda', ours:'bear', loup:'wolf', renard:'fox', herisson:'hedgehog', kangourou:'kangaroo', koala:'koala', pomme:'apple', poire:'pear', banane:'banana', orange:'orange', citron:'lemon', raisin:'grape', fraise:'strawberry', cerise:'cherry', peche:'peach', pasteque:'watermelon', melon:'melon', ananas:'pineapple', mangue:'mango', kiwi:'kiwi', avocat:'avocado', carotte:'carrot', tomate:'tomato', brocoli:'broccoli', mais:'corn', champignon:'mushroom', aubergine:'eggplant', poivron:'pepper', courgette:'zucchini', citrouille:'pumpkin', salade:'salad', oignon:'onion', ail:'garlic', pain:'bread', baguette:'baguette', croissant:'croissant', fromage:'cheese', oeuf:'egg', lait:'milk', miel:'honey', gateau:'cake', pizza:'pizza', hamburger:'hamburger', frites:'fries', sandwich:'sandwich', soupe:'soup', riz:'rice', pates:'pasta', bonbon:'candy', chocolat:'chocolate', glace:'ice cream', jus:'juice', eau:'water', cafe:'coffee', the:'tea', maison:'house', ecole:'school', voiture:'car', velo:'bicycle', avion:'airplane', bateau:'boat', train:'train', bus:'bus', camion:'truck', moto:'motorcycle', fusee:'rocket', livre:'book', crayon:'pencil', stylo:'pen', ciseaux:'scissors', cartable:'schoolbag', ballon:'ball', poupee:'doll', nounours:'teddy bear', guitare:'guitar', piano:'piano', violon:'violin', cadeau:'gift', horloge:'clock', cle:'key', lampe:'lamp', television:'television', telephone:'phone', ordinateur:'computer', soleil:'sun', lune:'moon', etoile:'star', nuage:'cloud', arcenciel:'rainbow', pluie:'rain', neige:'snow', orage:'storm', feu:'fire', montagne:'mountain', arbre:'tree', fleur:'flower', rose:'rose', tournesol:'sunflower', cactus:'cactus', palmier:'palm tree', sapin:'fir tree', feuille:'leaf', mer:'sea', plage:'beach', foret:'forest', tshirt:'t-shirt', pantalon:'pants', robe:'dress', chapeau:'hat', casquette:'cap', chaussure:'shoe', botte:'boot', gant:'glove', echarpe:'scarf', lunettes:'glasses', montre:'watch', content:'happy', heureux:'happy', rire:'laugh', amour:'love', colere:'anger', triste:'sad', peur:'fear', surprise:'surprise', fatigue:'tired', dormir:'sleep', malade:'sick', ville:'city', campagne:'countryside', hopital:'hospital', cinema:'cinema', restaurant:'restaurant', parc:'park', zoo:'zoo', cirque:'circus', stade:'stadium', chateau:'castle', ferme:'farm' };
+const CARTES_PAR_PAGE = 6;
+
+let cartes = [];
+try { cartes = JSON.parse(localStorage.getItem('vocCartes') || '[]'); } catch (e) { cartes = []; }
+function sauvegarder(){ try { localStorage.setItem('vocCartes', JSON.stringify(cartes)); } catch (e) {} }
+const inputMot = document.getElementById('mot');
+const inputUrl = document.getElementById('urlImg');
+const propBox = document.getElementById('propositions');
+const preview = document.getElementById('preview');
+
+function normaliser(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(); }
+
+function trouverCategorie(mot){
+  const m = normaliser(mot);
+  const mots = m.split(/\s+/).filter(w => w.length >= 2);
+  for (const dict of Object.values(CATEGORIES)){
+    for (const cle of Object.keys(dict)){
+      if (cle === m) return { dict, cle };
+      for (const w of mots){
+        if (w === cle || (w.length >= 3 && (cle.includes(w) || w.includes(cle)))) return { dict, cle };
+      }
+    }
+  }
+  return null;
+}
+
+async function chercherGoogle(mot, key, cx){
+  const u = 'https://www.googleapis.com/customsearch/v1?key=' + encodeURIComponent(key)
+    + '&cx=' + encodeURIComponent(cx)
+    + '&searchType=image&num=10&safe=active&q=' + encodeURIComponent(mot);
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.items || [])
+    .map(x => ({ thumb: (x.image && x.image.thumbnailLink) || x.link, full: x.link, titre: x.title || '' }))
+    .filter(x => x.full);
+}
+
+async function chercherFlickr(mot){
+  const u = 'https://www.flickr.com/services/feeds/photos_public.gne?tags=' + encodeURIComponent(mot)
+    + '&tagmode=any&format=json&nojsoncallback=1';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.items || [])
+    .map(x => ({ thumb: x.media && x.media.m, full: x.media && x.media.m, titre: x.title || '' }))
+    .filter(x => x.full);
+}
+
+async function chercherOpenverse(mot){
+  const base = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(mot) + '&page_size=12';
+  const versImages = j => (j.results || [])
+    .map(x => ({ thumb: x.thumbnail || x.url, full: x.url, titre: x.title || '' }))
+    .filter(x => x.full);
+  let r = await fetch(base + '&categories=photograph');
+  if (r.ok){
+    const j = await r.json();
+    if (j.results && j.results.length) return versImages(j);
+  }
+  r = await fetch(base);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return versImages(j);
+}
+
+async function chercherWikimedia(mot){
+  const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*'
+    + '&generator=search&gsrnamespace=6&gsrlimit=12'
+    + '&gsrsearch=' + encodeURIComponent(mot + ' filetype:bitmap')
+    + '&prop=imageinfo&iiprop=url&iiurlwidth=400';
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const pages = (j.query && j.query.pages) ? Object.values(j.query.pages) : [];
+  return pages
+    .map(p => {
+      const ii = p.imageinfo && p.imageinfo[0];
+      return ii ? { thumb: ii.thumburl || ii.url, full: ii.url, titre: p.title || '' } : null;
+    })
+    .filter(Boolean);
+}
+
+async function traduireEn(mot){
+  const m = normaliser(mot);
+  const mots = m.split(/\s+/).filter(w => w.length >= 2);
+  if (FR_EN[m]) return FR_EN[m];
+  if (mots[0] && FR_EN[mots[0]]) return FR_EN[mots[0]];
+  try {
+    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(mot) + '&langpair=fr%7Cen');
+    if (r.ok){
+      const j = await r.json();
+      const t = j && j.responseData && j.responseData.translatedText;
+      if (t && typeof t === 'string' && !/quota|exceeded|invalid/i.test(t)) return t.toLowerCase();
+    }
+  } catch (e) {}
+  try {
+    const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=' + encodeURIComponent(mot));
+    if (r.ok){
+      const j = await r.json();
+      const t = j && j[0] && j[0].map(s => s[0]).join('');
+      if (t) return t.toLowerCase();
+    }
+  } catch (e) {}
+  return null;
+}
+
+function nettoyerMot(mot){
+  return normaliser(mot)
+    .replace(/^(le|la|les|un|une|des|du|de|d)\s+/, '')
+    .replace(/^l'/, '')
+    .trim();
+}
+
+function varianteSinguliere(q){
+  const s = q.replace(/s$/, '');
+  return (s.length > 2 && s !== q) ? s : null;
+}
+
+async function requetes(mot){
+  const propre = nettoyerMot(mot);
+  const en = await traduireEn(propre);
+  const qs = [];
+  if (en && normaliser(en) !== normaliser(propre)){
+    qs.push(en);
+    const enSing = varianteSinguliere(en);
+    if (enSing && normaliser(enSing) !== normaliser(en)) qs.push(enSing);
+  }
+  qs.push(propre);
+  const sing = varianteSinguliere(propre);
+  if (sing && !qs.includes(sing)) qs.push(sing);
+  return [...new Set(qs)];
+}
+
+async function chercherToutes(mot){
+  const qs = await requetes(mot);
+  const g = googleConfig();
+  const sources = new Set();
+  const taches = [];
+  const ajouter = (promesse, nom) => taches.push(
+    promesse.then(r => { if (r.length) sources.add(nom); return r; }).catch(() => [])
+  );
+  if (g.key && g.cx) qs.forEach(q => ajouter(chercherGoogle(q, g.key, g.cx), 'Google Images'));
+  qs.forEach(q => ajouter(chercherOpenverse(q), 'Openverse'));
+  qs.forEach(q => ajouter(chercherFlickr(q), 'Flickr'));
+  qs.forEach(q => ajouter(chercherWikimedia(q), 'Wikimedia'));
+  const tous = (await Promise.all(taches)).flat();
+  const vus = new Set();
+  const images = tous.filter(im => { if (!im.full || vus.has(im.full)) return false; vus.add(im.full); return true; });
+  return { images: images.slice(0, 16), source: [...sources].join(' · ') };
+}
+
+async function proposer(){
+  const mot = inputMot.value.trim();
+  if (!mot){ inputMot.focus(); return; }
+  propBox.innerHTML = '';
+  const chargement = document.createElement('p');
+  chargement.className = 'hint';
+  chargement.textContent = '🔎 Recherche d\'images pour « ' + mot + ' »…';
+  propBox.appendChild(chargement);
+
+  const res = await chercherToutes(mot);
+  const images = res.images;
+  const source = res.source;
+
+  propBox.innerHTML = '';
+  if (images.length){
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = '🖼️ ' + images.length + ' image(s) trouvée(s) (' + source + ') — clique sur une image pour créer la carte « ' + mot + ' » :';
+    propBox.appendChild(p);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    images.forEach(im => {
+      const b = document.createElement('button');
+      b.className = 'prop';
+      b.title = im.titre || mot;
+      const img = document.createElement('img');
+      img.src = im.thumb;
+      img.alt = mot;
+      img.loading = 'lazy';
+      img.onerror = () => { b.style.display = 'none'; };
+      b.appendChild(img);
+      b.onclick = () => ajouterCarte(im.full, mot);
+      grid.appendChild(b);
+    });
+    propBox.appendChild(grid);
+  } else {
+    const p = document.createElement('p');
+    p.className = 'erreur';
+    p.textContent = '⚠️ Aucune image en ligne (connexion Internet requise). Illustrations de secours :';
+    propBox.appendChild(p);
+    afficherEmojis(mot);
+  }
+}
+
+function afficherEmojis(mot){
+  const trouve = trouverCategorie(mot);
+  let liste;
+  if (trouve){
+    const em = trouve.dict[trouve.cle];
+    liste = [em, ...Object.values(trouve.dict).filter(v => v !== em)].slice(0, 8);
+  } else {
+    liste = GENERIQUES;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  liste.forEach(em => {
+    const b = document.createElement('button');
+    b.className = 'prop emoji';
+    b.textContent = em;
+    b.onclick = () => ajouterCarte(em, mot);
+    grid.appendChild(b);
+  });
+  propBox.appendChild(grid);
+}
+
+function ajouterDepuisUrl(){
+  const mot = inputMot.value.trim();
+  const url = inputUrl.value.trim();
+  if (!mot || !url) return;
+  ajouterCarte(url, mot);
+  inputUrl.value = '';
+}
+
+function ajouterCarte(img, mot){
+  cartes.push({ img: img, mot: mot });
+  sauvegarder();
+  inputMot.value = '';
+  propBox.innerHTML = '';
+  rendre();
+}
+
+function toutEffacer(){
+  cartes = [];
+  sauvegarder();
+  rendre();
+}
+
+function rendre(){
+  preview.innerHTML = '';
+  if (!cartes.length){
+    const p = document.createElement('p');
+    p.className = 'vide no-print';
+    p.textContent = 'Aucune carte pour le moment : écris un mot ci-dessus, lance la recherche d\'images, clique sur une image, et les étiquettes (1/6 de page A4, 6 par feuille) apparaîtront ici. Tes cartes sont enregistrées automatiquement dans ce navigateur.';
+    preview.appendChild(p);
+  }
+  const compteur = document.getElementById('compteur');
+  if (compteur) compteur.textContent = cartes.length + ' carte(s) · ' + Math.ceil(cartes.length / CARTES_PAR_PAGE) + ' feuille(s)';
+  if (!cartes.length) return;
+  for (let i = 0; i < cartes.length; i += CARTES_PAR_PAGE){
+    const page = document.createElement('div');
+    page.className = 'page';
+    cartes.slice(i, i + CARTES_PAR_PAGE).forEach((c, j) => page.appendChild(elementCarte(c, i + j)));
+    preview.appendChild(page);
+  }
+}
+
+function elementCarte(c, index){
+  const card = document.createElement('div');
+  card.className = 'card';
+
+  const suppr = document.createElement('button');
+  suppr.className = 'suppr no-print';
+  suppr.textContent = '✕';
+  suppr.title = 'Supprimer cette carte';
+  suppr.onclick = () => { cartes.splice(index, 1); sauvegarder(); rendre(); };
+  card.appendChild(suppr);
+
+  const zoneImg = document.createElement('div');
+  zoneImg.className = 'img';
+  if (/^(https?:|data:)/.test(c.img)){
+    const im = document.createElement('img');
+    im.src = c.img;
+    im.alt = c.mot;
+    im.onerror = () => { zoneImg.textContent = '🖼️'; };
+    zoneImg.appendChild(im);
+  } else {
+    zoneImg.textContent = c.img;
+  }
+  card.appendChild(zoneImg);
+
+  const mots = document.createElement('div');
+  mots.className = 'mots';
+  mots.title = 'Double-clic pour modifier le mot';
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  cap.textContent = c.mot.toUpperCase();
+  const script = document.createElement('div');
+  script.className = 'script';
+  script.textContent = c.mot;
+  const cur = document.createElement('div');
+  cur.className = 'cur';
+  cur.textContent = c.mot;
+  mots.appendChild(cap);
+  mots.appendChild(script);
+  mots.appendChild(cur);
+  mots.ondblclick = () => {
+    const nv = prompt('Nouveau texte de la carte :', c.mot);
+    if (nv && nv.trim()){ c.mot = nv.trim(); sauvegarder(); rendre(); }
+  };
+  card.appendChild(mots);
+
+  return card;
+}
+
+const inputGoogleKey = document.getElementById('googleKey');
+const inputGoogleCx = document.getElementById('googleCx');
+inputGoogleKey.value = localStorage.getItem('vocGoogleKey') || '';
+inputGoogleCx.value = localStorage.getItem('vocGoogleCx') || '';
+function googleConfig(){
+  return { key: inputGoogleKey.value.trim(), cx: inputGoogleCx.value.trim() };
+}
+inputGoogleKey.addEventListener('change', () => localStorage.setItem('vocGoogleKey', inputGoogleKey.value.trim()));
+inputGoogleCx.addEventListener('change', () => localStorage.setItem('vocGoogleCx', inputGoogleCx.value.trim()));
+
+document.getElementById('btnProposer').addEventListener('click', proposer);
+document.getElementById('btnImprimer').addEventListener('click', () => window.print());
+document.getElementById('btnEffacer').addEventListener('click', toutEffacer);
+document.getElementById('btnUrl').addEventListener('click', ajouterDepuisUrl);
+inputMot.addEventListener('keydown', e => { if (e.key === 'Enter') proposer(); });
+document.getElementById('fichier').addEventListener('change', function(e){
+  const mot = inputMot.value.trim();
+  const f = e.target.files[0];
+  if (!mot || !f) return;
+  const r = new FileReader();
+  r.onload = () => ajouterCarte(r.result, mot);
+  r.readAsDataURL(f);
+  e.target.value = '';
+});
+
+rendre();
+</script>
+</body>
+</html>
