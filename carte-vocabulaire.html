@@ -142,13 +142,19 @@ async function chercherFlickr(mot){
 }
 
 async function chercherOpenverse(mot){
-  const u = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(mot) + '&page_size=12';
-  const r = await fetch(u);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const j = await r.json();
-  return (j.results || [])
+  const base = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(mot) + '&page_size=12';
+  const versImages = j => (j.results || [])
     .map(x => ({ thumb: x.thumbnail || x.url, full: x.url, titre: x.title || '' }))
     .filter(x => x.full);
+  let r = await fetch(base + '&categories=photograph');
+  if (r.ok){
+    const j = await r.json();
+    if (j.results && j.results.length) return versImages(j);
+  }
+  r = await fetch(base);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return versImages(j);
 }
 
 async function chercherWikimedia(mot){
